@@ -1,0 +1,38 @@
+#pragma once
+#ifndef OBJECTS_H
+#define OBJECTS_H
+
+#include <stddef.h>
+#include <stdbool.h>
+
+typedef enum {
+	HIT_NONE,
+	HIT_TAP,
+	HIT_HOLD,
+	HIT_COUNT
+} HIT_TYPE;
+
+typedef struct {
+	HIT_TYPE hit_type;
+
+	float offset;
+	float length;
+} HitObject;
+
+typedef struct {
+	HitObject* objects;
+	size_t object_count;
+	size_t object_capacity;
+} HitLane;
+
+typedef struct {
+	HitLane* lane;
+	size_t head;
+} HitLaneState;
+
+void append_lane(HitLane* lane, HitObject obj);
+const HitObject* lane_peek(HitLaneState* state);
+bool lane_state_pop(HitLaneState* state);
+void lane_state_reset(HitLaneState* state);
+
+#endif

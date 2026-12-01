@@ -5,6 +5,8 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS TRUE)
 set(exec Tapr)
 set(src
 	src/main.c
+	src/objects/objects.c
+	src/objects/beatmap.c
 )
 
 add_executable(${exec} ${src})
