@@ -2,40 +2,20 @@ cmake_minimum_required(VERSION 3.28)
 project(Tapr)
 
 set(CMAKE_EXPORT_COMPILE_COMMANDS TRUE)
-set(CMAKE_CXX_COMPILER_VERSION 17)
 set(exec Tapr)
 set(src
-	src/main.cpp
-	src/objects.cpp
-
-	src/systems/game_system.cpp
-	src/systems/event_system.cpp
-	src/systems/game_renderer_system.cpp
-	src/systems/updater_system.cpp
-	src/systems/app_system.cpp
-
-	src/systems/utils/utilities.cpp
+	src/main.c
 )
 
 add_executable(${exec} ${src})
-add_subdirectory(vendor/miniz)
-add_subdirectory(vendor/mINI)
-add_subdirectory(vendor/magic_enum)
 
 target_include_directories(${exec} PRIVATE
 	${CMAKE_SOURCE_DIR}/include
 )
 
-target_link_libraries(${exec} PRIVATE
-	miniz
-	mini
-	magic_enum
-)
-
 target_compile_options(${exec} PRIVATE
 	-fpermissive
 )
-
 
 if(UNIX)
 	target_include_directories(${exec} SYSTEM PUBLIC
