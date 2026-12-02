@@ -5,8 +5,9 @@
 #include "objects/objects.h"
 #include "raylib.h"
 
-#define BAR_HEIGHT 1
-#define BAR_WIDTH 80
+#define BAR_HEIGHT 10
+#define BAR_WIDTH 60
+#define SCROLL_SPEED 1200.0f
 
 int main(void) {
 
@@ -21,6 +22,7 @@ int main(void) {
 		CloseWindow();
 		return EXIT_FAILURE;
 	}
+
 
 	while(!WindowShouldClose()) {
 		BeginDrawing();
@@ -38,14 +40,17 @@ int main(void) {
 		for(int i = 0; i < gs.lane_count; ++i) {
 			for(int j = gs.lanes[i].head; j < gs.lanes[i].lane->object_count; ++j) {
 				HitObject obj = gs.lanes[i].lane->objects[j];
-				float barEdge = edge - ((obj.offset - gs.current_time)*10);
+				float objTime = obj.offset - gs.current_time;
+				float barEdge = edge - (obj.offset - gs.current_time)*SCROLL_SPEED;
+
+			//float y_position = (hit_position) - (relative_obj_offset*scroll_speed) - lane_height;
 
 				DrawRectangleRec((Rectangle) {
 						GetScreenWidth()/2.0f - (BAR_WIDTH*2) + ((BAR_WIDTH+2)*i),
-						GetScreenHeight() - barEdge,
+						barEdge,
 						BAR_WIDTH,
 						BAR_HEIGHT
-						} , WHITE);
+					} , WHITE);
 			}
 		}
 
