@@ -7,6 +7,7 @@ set(src
 	src/main.c
 	src/objects/objects.c
 	src/objects/beatmap.c
+	src/objects/game_state.c
 )
 
 add_executable(${exec} ${src})

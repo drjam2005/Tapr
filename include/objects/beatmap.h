@@ -9,9 +9,16 @@ typedef struct {
 	HitLane* lanes;
 	size_t lane_count;
 
+	const char* title;
+	const char* filePath;
 	double length;
+
+	size_t hitCount;
+	size_t holdCount;
 } Beatmap;
 
 Beatmap load_beatmap(const char* beatmap_path);
+void load_beatmap_data(Beatmap* bm);
+void print_beatmap_data(Beatmap bm);
 
 #endif

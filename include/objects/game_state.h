@@ -34,9 +34,14 @@ typedef struct {
 	JudgementTimings timings;
 	JudgementState judgements;
 
+
+	size_t hold_count;
+	size_t hit_count;
+	size_t object_count;
 } GameState;
 
-
-void init_game(GameState* state, Beatmap* beatmap);
+// The caller frees state->lanes after use and keeps the beatmap alive until then.
+bool init_game(GameState* state, Beatmap* beatmap);
+bool update_game(GameState* state, float dt);
 
 #endif

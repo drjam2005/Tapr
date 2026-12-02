@@ -15,8 +15,8 @@ typedef enum {
 typedef struct {
 	HIT_TYPE hit_type;
 
-	float offset;
-	float length;
+	double offset;
+	double length;
 } HitObject;
 
 typedef struct {
