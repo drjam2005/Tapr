@@ -43,5 +43,6 @@ typedef struct {
 // The caller frees state->lanes after use and keeps the beatmap alive until then.
 bool init_game(GameState* state, Beatmap* beatmap);
 bool update_game(GameState* state, float dt);
+bool render_game(GameState state);
 
 #endif

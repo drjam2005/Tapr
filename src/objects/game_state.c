@@ -1,6 +1,11 @@
 #include "objects/game_state.h"
 #include "objects/objects.h"
 #include <stdlib.h>
+#include <raylib.h>
+
+#define BAR_HEIGHT 10
+#define BAR_WIDTH 60
+#define SCROLL_SPEED 1200.0f
 
 bool init_game(GameState* state, Beatmap* beatmap) {
 	*state = (GameState){0};
@@ -28,3 +33,21 @@ bool update_game(GameState* state, float dt){
 	state->current_time += dt;
 	return true;
 }
+
+bool render_game(GameState state) {
+	float edge = GetScreenHeight();
+	for(int i = 0; i < state.lane_count; ++i) {
+		for(int j = state.lanes[i].head; j < state.lanes[i].lane->object_count; ++j) {
+			HitObject obj = state.lanes[i].lane->objects[j];
+			float objTime = obj.offset - state.current_time;
+			float barEdge = edge - (obj.offset - state.current_time)*SCROLL_SPEED;
+
+			DrawRectangleRec((Rectangle) {
+					GetScreenWidth()/2.0f - (BAR_WIDTH*2) + ((BAR_WIDTH+2)*i),
+					barEdge,
+					BAR_WIDTH,
+					BAR_HEIGHT
+				} , WHITE);
+		}
+	}
+} 

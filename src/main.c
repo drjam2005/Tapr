@@ -5,14 +5,10 @@
 #include "objects/objects.h"
 #include "raylib.h"
 
-#define BAR_HEIGHT 10
-#define BAR_WIDTH 60
-#define SCROLL_SPEED 1200.0f
-
 int main(void) {
 
+	SetConfigFlags(FLAG_VSYNC_HINT);
 	InitWindow(800, 600, "Raylib Test");
-	SetTargetFPS(60);
 	GameState gs = {0};
 
 	Beatmap bm = load_beatmap("../test/test.osu");
@@ -22,6 +18,8 @@ int main(void) {
 		CloseWindow();
 		return EXIT_FAILURE;
 	}
+
+	print_beatmap_data(*gs.beatmap);
 
 
 	while(!WindowShouldClose()) {
@@ -35,26 +33,10 @@ int main(void) {
 		update_game(&gs, GetFrameTime());
 
 		// render game
-		// shit implementation
-		float edge = GetScreenHeight();
-		for(int i = 0; i < gs.lane_count; ++i) {
-			for(int j = gs.lanes[i].head; j < gs.lanes[i].lane->object_count; ++j) {
-				HitObject obj = gs.lanes[i].lane->objects[j];
-				float objTime = obj.offset - gs.current_time;
-				float barEdge = edge - (obj.offset - gs.current_time)*SCROLL_SPEED;
-
-			//float y_position = (hit_position) - (relative_obj_offset*scroll_speed) - lane_height;
-
-				DrawRectangleRec((Rectangle) {
-						GetScreenWidth()/2.0f - (BAR_WIDTH*2) + ((BAR_WIDTH+2)*i),
-						barEdge,
-						BAR_WIDTH,
-						BAR_HEIGHT
-					} , WHITE);
-			}
-		}
+		render_game(gs);
 
 
+		DrawFPS(20, 20);
 		EndDrawing();
 	}
 
