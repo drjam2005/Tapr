@@ -8,10 +8,10 @@ int main(void) {
 	plug.plug_init();
 
 	//SetConfigFlags(FLAG_VSYNC_HINT);
-	InitWindow(800, 600, "Raylib Test");
+	InitWindow(400, 600, "Raylib Test");
 
 	while(!WindowShouldClose()) {
-		if(IsKeyPressed(KEY_R)) {
+		if(IsKeyPressed(KEY_R) && IsKeyDown(KEY_LEFT_CONTROL)) {
 			void* data = plug.plug_pre_reload();
 			plug_reload(&plug);
 			plug.plug_post_reload(data);

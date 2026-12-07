@@ -12,6 +12,13 @@ typedef enum {
 	HIT_COUNT
 } HIT_TYPE;
 
+typedef enum {
+	KEY_STATE_IDLE,
+	KEY_STATE_PRESSED,
+	KEY_STATE_DOWN,
+	KEY_STATE_RELEASED,
+} KEY_STATE;
+
 typedef struct {
 	HIT_TYPE hit_type;
 
@@ -28,6 +35,9 @@ typedef struct {
 typedef struct {
 	HitLane* lane;
 	size_t head;
+
+	KEY_STATE key_state;
+	bool isHeld;
 } HitLaneState;
 
 void append_lane(HitLane* lane, HitObject obj);

@@ -13,8 +13,8 @@ void init_game(Game* game) {
 
 void render_game(const Game game) {
 	GameplayRendererParams params;
-	params.hitPosition = 0.2f;
-	params.window = (Rectangle){50, 50, 400, 400};
+	params.hitPosition = 0.15f;
+	params.window = (Rectangle){50, 50, 400, 500};
 	render_game_play(*game.currentGameState, params);
 }
 

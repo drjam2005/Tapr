@@ -1,9 +1,10 @@
 #include "objects/game_state.h"
 #include "objects/objects.h"
+#include <math.h>
 #include <stdlib.h>
 #include <raylib.h>
 
-#define BAR_HEIGHT 20
+#define BAR_HEIGHT 25
 //#define BAR_WIDTH 100
 #define SCROLL_SPEED 2.0f
 
@@ -25,12 +26,91 @@ bool init_game_play(GamePlayState* state, Beatmap* beatmap) {
 	state->hold_count = beatmap->holdCount;
 	state->hit_count = beatmap->hitCount;
 
-	state->current_time = 6.0f;
+	state->current_time = 7.0f;
 	return true;
 }
 
+// hardcoded stuff for now
 bool update_game_play(GamePlayState* state, float dt){
+	if(IsKeyPressed(KEY_GRAVE)) {
+		state->current_time = 7.0f;
+		for(int i = 0; i < state->lane_count; ++i) {
+			state->lanes[i].head = 0;
+			state->lanes[i].isHeld = false;
+		}
+	}
+
 	state->current_time += dt;
+
+	// update keys for now
+	if(IsKeyPressed(KEY_D))
+		state->lanes[0].key_state = KEY_STATE_PRESSED;
+	else if(IsKeyDown(KEY_D))
+		state->lanes[0].key_state = KEY_STATE_DOWN;
+	else if(IsKeyReleased(KEY_D))
+		state->lanes[0].key_state = KEY_STATE_RELEASED;
+	else
+		state->lanes[0].key_state = KEY_STATE_IDLE;
+
+	if(IsKeyPressed(KEY_F))
+		state->lanes[1].key_state = KEY_STATE_PRESSED;
+	else if(IsKeyDown(KEY_F))
+		state->lanes[1].key_state = KEY_STATE_DOWN;
+	else if(IsKeyReleased(KEY_F))
+		state->lanes[1].key_state = KEY_STATE_RELEASED;
+	else
+		state->lanes[1].key_state = KEY_STATE_IDLE;
+
+	if(IsKeyPressed(KEY_J))
+		state->lanes[2].key_state = KEY_STATE_PRESSED;
+	else if(IsKeyDown(KEY_J))
+		state->lanes[2].key_state = KEY_STATE_DOWN;
+	else if(IsKeyReleased(KEY_J))
+		state->lanes[2].key_state = KEY_STATE_RELEASED;
+	else
+		state->lanes[2].key_state = KEY_STATE_IDLE;
+
+	if(IsKeyPressed(KEY_K))
+		state->lanes[3].key_state = KEY_STATE_PRESSED;
+	else if(IsKeyDown(KEY_K))
+		state->lanes[3].key_state = KEY_STATE_DOWN;
+	else if(IsKeyReleased(KEY_K))
+		state->lanes[3].key_state = KEY_STATE_RELEASED;
+	else
+		state->lanes[3].key_state = KEY_STATE_IDLE;
+
+	// hard coded 4 lanes
+	for(int i = 0; i < 4; ++i) {
+		// head
+		HitLaneState* laneState = &state->lanes[i];
+
+		const HitObject* obj = lane_peek(laneState);
+		if(!obj)
+			continue;
+
+		if(laneState->isHeld) {
+			if(laneState->key_state == KEY_STATE_RELEASED ||
+					state->current_time >= obj->offset + obj->length) {
+				laneState->isHeld = false;
+				lane_state_pop(laneState);
+			}
+			continue;
+		}
+
+		float diff = obj->offset - state->current_time;
+		if(diff <= -0.185f) {
+			lane_state_pop(laneState);
+			continue;
+		}
+
+		if(laneState->key_state == KEY_STATE_PRESSED && fabsf(diff) <= 0.2f) {
+			if(obj->hit_type == HIT_HOLD && state->current_time < obj->offset + obj->length)
+				laneState->isHeld = true;
+			else
+				lane_state_pop(laneState);
+		}
+	}
+
 	return true;
 }
 
@@ -42,51 +122,51 @@ bool render_game_play(GamePlayState state, GameplayRendererParams params) {
 	//edge = window.y + window.height;
 
 	const float scrollDurationSeconds = 1.0f;
-	const float scrollSpeed = (window.height * (1.0f - params.hitPosition)) / scrollDurationSeconds * SCROLL_SPEED;
+	const float scrollSpeed = (window.height) / scrollDurationSeconds * SCROLL_SPEED;
 	int BAR_WIDTH = window.width/state.lane_count;
 
-	DrawRectangleLinesEx(window, 2.0f, WHITE);
 
+	BeginScissorMode(window.x, window.y, window.width, window.height);
 	for(int i = 0; i < state.lane_count; ++i) {
-		for(int j = state.lanes[i].head; j < state.lanes[i].lane->object_count; ++j) {
-			HitObject obj = state.lanes[i].lane->objects[j];
-			float barEdge = edge - (obj.offset - state.current_time)*scrollSpeed;
-			float hold_len = 0.0f;
+		const HitLaneState* laneState = &state.lanes[i];
+		float x = window.x + window.width/2.0f - (BAR_WIDTH*2) + (BAR_WIDTH*i);
 
-			if(obj.hit_type == HIT_HOLD)
-				hold_len = obj.length * scrollSpeed;
+		for(size_t j = laneState->head; j < laneState->lane->object_count; ++j) {
+			HitObject obj = laneState->lane->objects[j];
+			if(obj.hit_type != HIT_TAP && obj.hit_type != HIT_HOLD)
+				continue;
 
-			if(obj.hit_type == HIT_TAP) {
-				if(barEdge > window.y + window.height) continue;
-				if(barEdge + BAR_HEIGHT < window.y) break;
-			}
-
+			float headY = edge - (obj.offset - state.current_time)*scrollSpeed;
+			float tailY = headY;
 			if(obj.hit_type == HIT_HOLD) {
-				if(barEdge - hold_len> window.y + window.height) continue;
-				if(barEdge + BAR_HEIGHT < window.y) break;
+				tailY = edge - (obj.offset + obj.length - state.current_time)*scrollSpeed;
+				if(laneState->isHeld && j == laneState->head)
+					headY = edge;
 			}
 
-			DrawRectangleRec((Rectangle) {
-					window.x + window.width/2.0f - (BAR_WIDTH*2) + (BAR_WIDTH*i),
-					barEdge - hold_len,
-					BAR_WIDTH,
-					hold_len,
-				} , DARKGRAY);
-			DrawRectangleRec((Rectangle) {
-					window.x + window.width/2.0f - (BAR_WIDTH*2) + (BAR_WIDTH*i),
-					barEdge,
-					BAR_WIDTH,
-					BAR_HEIGHT
-				} , WHITE);
+			if(headY + BAR_HEIGHT < window.y)
+				break;
+			if(tailY > window.y + window.height)
+				continue;
+
+			if(tailY < headY) {
+				DrawRectangleRec((Rectangle){x, tailY, BAR_WIDTH, headY - tailY}, ColorLerp(DARKGRAY, BLACK, 0.4f));
+				DrawRectangleLinesEx((Rectangle){x, tailY, BAR_WIDTH, headY - tailY}, 1.0f, DARKGRAY);
+			}
+
+			DrawRectangleRec((Rectangle){x, headY, BAR_WIDTH, BAR_HEIGHT}, RED);
+			DrawRectangleLinesEx((Rectangle){x, headY, BAR_WIDTH, BAR_HEIGHT}, 1.0f, WHITE);
 		}
 	}
+	EndScissorMode();
+	DrawRectangleLinesEx(window, 2.0f, WHITE);
 	for(int i = 0; i < state.lane_count; ++i) {
 		DrawRectangleLinesEx((Rectangle) {
 				window.x + window.width/2.0f - (BAR_WIDTH*2) + (BAR_WIDTH*i),
 				edge,
 				BAR_WIDTH,
 				BAR_HEIGHT
-			}, 2.0f, WHITE);
+			}, 1.0f, WHITE);
 	}
 	DrawFPS(20, 20);
 	return true;
