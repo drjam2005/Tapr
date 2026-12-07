@@ -5,12 +5,19 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS TRUE)
 set(exec Tapr)
 set(src
 	src/main.c
+	src/plug/plug_helpers.c
+)
+
+add_executable(${exec} ${src})
+
+option(RELEASE "Link the game code into Tapr instead of hot reloading it" OFF)
+set(game_sources
+	src/plug/plug.c
+	src/game/game.c
 	src/objects/objects.c
 	src/objects/beatmap.c
 	src/objects/game_state.c
 )
-
-add_executable(${exec} ${src})
 
 target_include_directories(${exec} PRIVATE
 	${CMAKE_SOURCE_DIR}/include
@@ -28,15 +35,32 @@ if(UNIX)
 		${CMAKE_SOURCE_DIR}/vendor/raylib/unix/lib
 	)
 	if(RELEASE)
+		target_sources(${exec} PRIVATE ${game_sources})
+		target_compile_definitions(${exec} PRIVATE RELEASE)
 		target_compile_options(${exec} PRIVATE
 			-fpermissive
 			-O3
 		)
+	else()
+		# The loader opens ./build/libplug.so from the project root.
+		add_library(plug SHARED ${game_sources})
+		set_target_properties(plug PROPERTIES
+			SUFFIX ".so"
+			LIBRARY_OUTPUT_DIRECTORY "$<1:${CMAKE_BINARY_DIR}>"
+		)
+		target_include_directories(plug PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+		target_include_directories(plug SYSTEM PRIVATE ${CMAKE_SOURCE_DIR}/vendor/raylib/unix/include)
+		target_link_directories(plug PRIVATE ${CMAKE_SOURCE_DIR}/vendor/raylib/unix/lib)
+		target_link_libraries(plug PRIVATE raylib)
+		target_link_libraries(${exec} PRIVATE ${CMAKE_DL_LIBS})
+		add_dependencies(${exec} plug)
 	endif()
 	target_link_libraries(${exec} PUBLIC
 		raylib
 	)
 elseif(WIN32)
+	target_sources(${exec} PRIVATE ${game_sources})
+	target_compile_definitions(${exec} PRIVATE RELEASE)
 	target_include_directories(${exec} SYSTEM PUBLIC
 		${CMAKE_SOURCE_DIR}/vendor/raylib/windows/include
 	)

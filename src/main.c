@@ -1,46 +1,30 @@
-#include "objects/beatmap.h"
-#include "objects/game_state.h"
-#include <stdio.h>
-#include <stdlib.h>
-#include "objects/objects.h"
+#include "plug/plug.h"
 #include "raylib.h"
 
 int main(void) {
+	Plug plug = {0};
+	plug_reload(&plug);
 
-	SetConfigFlags(FLAG_VSYNC_HINT);
+	plug.plug_init();
+
+	//SetConfigFlags(FLAG_VSYNC_HINT);
 	InitWindow(800, 600, "Raylib Test");
-	GameState gs = {0};
-
-	Beatmap bm = load_beatmap("../test/test.osu");
-	load_beatmap_data(&bm);
-	if(!init_game(&gs, &bm)) {
-		fprintf(stderr, "Failed to allocate game lane state.\n");
-		CloseWindow();
-		return EXIT_FAILURE;
-	}
-
-	print_beatmap_data(*gs.beatmap);
-
 
 	while(!WindowShouldClose()) {
+		if(IsKeyPressed(KEY_R)) {
+			void* data = plug.plug_pre_reload();
+			plug_reload(&plug);
+			plug.plug_post_reload(data);
+		}
 		BeginDrawing();
 		ClearBackground(GetColor(0x181818FF));
 
-		if(IsKeyPressed(KEY_SPACE))
-			init_game(&gs, &bm);
+		plug.plug_update(GetFrameTime());
+		plug.plug_render();
 
-		// update game
-		update_game(&gs, GetFrameTime());
-
-		// render game
-		render_game(gs);
-
-
-		DrawFPS(20, 20);
 		EndDrawing();
 	}
 
-	free(gs.lanes);
 	CloseWindow();
 	return 0;
 }

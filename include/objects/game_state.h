@@ -5,6 +5,7 @@
 
 #include "objects/beatmap.h"
 #include "objects/objects.h"
+#include "game/renderer.h"
 
 typedef struct {
 	int MARVELOUS;
@@ -34,15 +35,13 @@ typedef struct {
 	JudgementTimings timings;
 	JudgementState judgements;
 
-
 	size_t hold_count;
 	size_t hit_count;
 	size_t object_count;
-} GameState;
+} GamePlayState;
 
-// The caller frees state->lanes after use and keeps the beatmap alive until then.
-bool init_game(GameState* state, Beatmap* beatmap);
-bool update_game(GameState* state, float dt);
-bool render_game(GameState state);
+bool init_game_play(GamePlayState* state, Beatmap* beatmap);
+bool update_game_play(GamePlayState* state, float dt);
+bool render_game_play(GamePlayState state, GameplayRendererParams params);
 
 #endif
