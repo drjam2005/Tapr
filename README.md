@@ -5,4 +5,4 @@
 
 ## dependencies
 - CMake ([cmake](https://cmake.org/cmake/download))
-- C++ compiler (GCC for unix, MinGW for windows)
+- C compiler (GCC for unix, MinGW for windows)
