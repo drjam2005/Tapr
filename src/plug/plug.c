@@ -1,6 +1,5 @@
 #include "../../include/game/game.h"
-#include "objects/beatmap.h"
-#include "objects/game_state.h"
+#include "game/game.h"
 #include <stdlib.h>
 
 // global game state

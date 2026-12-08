@@ -4,7 +4,6 @@
 
 #include "objects.h"
 
-
 typedef struct {
 	HitLane* lanes;
 	size_t lane_count;
@@ -17,6 +16,15 @@ typedef struct {
 	size_t holdCount;
 } Beatmap;
 
+typedef struct {
+	const char* pack_path;
+	const char* pack_name;
+
+	Beatmap* beatmaps;
+	size_t beatmap_count;
+} Pack;
+
+Pack load_pack(const char* file_path);
 Beatmap load_beatmap(const char* beatmap_path);
 void load_beatmap_data(Beatmap* bm);
 void print_beatmap_data(Beatmap bm);

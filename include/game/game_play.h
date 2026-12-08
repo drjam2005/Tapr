@@ -5,7 +5,6 @@
 
 #include "objects/beatmap.h"
 #include "objects/objects.h"
-#include "game/renderer.h"
 
 typedef struct {
 	int MARVELOUS;
@@ -39,9 +38,5 @@ typedef struct {
 	size_t hit_count;
 	size_t object_count;
 } GamePlayState;
-
-bool init_game_play(GamePlayState* state, Beatmap* beatmap);
-bool update_game_play(GamePlayState* state, float dt);
-bool render_game_play(GamePlayState state, GameplayRendererParams params);
 
 #endif

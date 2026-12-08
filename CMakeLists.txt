@@ -14,13 +14,19 @@ option(RELEASE "Link the game code into Tapr instead of hot reloading it" OFF)
 set(game_sources
 	src/plug/plug.c
 	src/game/game.c
+	src/game/config.c
 	src/objects/objects.c
 	src/objects/beatmap.c
-	src/objects/game_state.c
+	src/game/game_play.c
+	src/game/song_select.c
+	src/utilities.c
+
+	vendor/miniz/miniz.c # vendored
 )
 
 target_include_directories(${exec} PRIVATE
 	${CMAKE_SOURCE_DIR}/include
+	${CMAKE_SOURCE_DIR}/vendor/miniz
 )
 
 target_compile_options(${exec} PRIVATE
@@ -48,7 +54,10 @@ if(UNIX)
 			SUFFIX ".so"
 			LIBRARY_OUTPUT_DIRECTORY "$<1:${CMAKE_BINARY_DIR}>"
 		)
-		target_include_directories(plug PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+		target_include_directories(plug PRIVATE
+			${CMAKE_CURRENT_SOURCE_DIR}/include
+			${CMAKE_CURRENT_SOURCE_DIR}/vendor/miniz
+		)
 		target_include_directories(plug SYSTEM PRIVATE ${CMAKE_SOURCE_DIR}/vendor/raylib/unix/include)
 		target_link_directories(plug PRIVATE ${CMAKE_SOURCE_DIR}/vendor/raylib/unix/lib)
 		target_link_libraries(plug PRIVATE raylib)

@@ -34,7 +34,11 @@ Beatmap load_beatmap(const char* beatmap_path) {
 			break;
 
 		if(inMetaData) {
-			if(TextFindIndex(line, "TitleUnicode:") != -1) {
+			if(TextFindIndex(line, "Title:") != -1 && strlen(line) > 7) {
+				bm.title = strdup(TextSubtext(line, 6, strlen(line)-6));
+				continue;
+			}
+			if(TextFindIndex(line, "TitleUnicode:") != -1  && strlen(line) > 14) {
 				bm.title = strdup(TextSubtext(line, 13, strlen(line)-13));
 				inMetaData = false;
 				continue;
@@ -107,6 +111,24 @@ void load_beatmap_data(Beatmap* bm) {
 	}
 
 	MemFree(data);
+}
+
+Pack load_pack(const char* file_path) {
+	Pack pack = {0};
+
+	pack.pack_name = strdup(file_path);
+	pack.pack_path = strdup(file_path);
+
+	FilePathList songs = LoadDirectoryFiles(file_path);
+	for(int i = 0; i < songs.count; ++i) {
+		if(IsFileExtension(songs.paths[i], ".osu")) {	// is actual .osu file
+			Beatmap beatmap = load_beatmap(songs.paths[i]);
+			pack.beatmaps = reallocarray(pack.beatmaps, pack.beatmap_count + 1, sizeof(Beatmap));
+			pack.beatmaps[pack.beatmap_count++] = beatmap;
+		}
+	}
+
+	return pack;
 }
 
 void print_beatmap_data(Beatmap bm) {

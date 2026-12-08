@@ -7,8 +7,9 @@ int main(void) {
 
 	plug.plug_init();
 
-	//SetConfigFlags(FLAG_VSYNC_HINT);
+	// SetConfigFlags(FLAG_VSYNC_HINT);
 	InitWindow(400, 600, "Raylib Test");
+	// SetTargetFPS(1000);
 
 	while(!WindowShouldClose()) {
 		if(IsKeyPressed(KEY_R) && IsKeyDown(KEY_LEFT_CONTROL)) {
