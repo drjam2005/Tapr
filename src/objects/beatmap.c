@@ -110,6 +110,15 @@ void load_beatmap_data(Beatmap* bm) {
 		}
 	}
 
+	float earliest = bm->lanes[0].objects[0].offset;
+	for(int i = 0; i < bm->lane_count; ++i) {
+		float offset = bm->lanes[i].objects[i].offset;
+		if(offset < earliest)
+			earliest = offset;
+	}
+
+	bm->earliestNote = earliest;
+
 	MemFree(data);
 }
 

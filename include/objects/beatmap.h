@@ -5,12 +5,14 @@
 #include "objects.h"
 
 typedef struct {
-	HitLane* lanes;
-	size_t lane_count;
-
 	const char* title;
 	const char* filePath;
+
+	// actual data
 	double length;
+	double earliestNote;
+	HitLane* lanes;
+	size_t lane_count;
 
 	size_t hitCount;
 	size_t holdCount;
