@@ -14,7 +14,6 @@ typedef struct Plug {
 
 	void* (*plug_pre_reload)(void);
 	void  (*plug_post_reload)(void*);
-
 } Plug;
 
 bool plug_reload(Plug* plug);

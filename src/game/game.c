@@ -53,13 +53,19 @@ void update_game(Game* game, float dt) {
 
 static void handle_dropped_songs(Game* game) {
 	if(IsFileDropped()) {
+
+		const char* songs_path = "./Songs";
+		if(!DirectoryExists(songs_path)) {
+			MakeDirectory(songs_path);
+		}
+
 		FilePathList files = LoadDroppedFiles();
 
 		for(int i = 0; i < files.count; ++i) {
 			// every path is another pack
 			if(IsFileExtension(files.paths[i], ".osz")) {
 				// extract
-				const char* dir = TextFormat("./Songs/%s", GetFileNameWithoutExt(files.paths[i]));
+				const char* dir = TextFormat("%s/%s", songs_path, GetFileNameWithoutExt(files.paths[i]));
 				bool res = ExtractZip(files.paths[i], dir);
 				printf("%s: %d\n", dir, res);
 
@@ -74,6 +80,10 @@ static void handle_dropped_songs(Game* game) {
 static void load_all_packs(Game* game) {
 
 	const char* songs_path = "./Songs";
+	if(!DirectoryExists(songs_path)) {
+		MakeDirectory(songs_path);
+	}
+
 	FilePathList packs = LoadDirectoryFiles(songs_path);
 
 	game->pack_count = 0;

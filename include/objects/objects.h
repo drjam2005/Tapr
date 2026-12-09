@@ -37,7 +37,7 @@ typedef struct {
 	size_t head;
 
 	KEY_STATE key_state;
-	bool isHeld;
+	bool note_is_held;
 } HitLaneState;
 
 void append_lane(HitLane* lane, HitObject obj);

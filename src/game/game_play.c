@@ -39,6 +39,8 @@ bool update_game_play(Game* game, float dt){
 		float earliest = lane_peek(&state->lanes[0])->offset;
 
 		for(int i = 0; i < state->lane_count; ++i) {
+			state->lanes[i].head = 0;
+
 			float offset = lane_peek(&state->lanes[i])->offset;
 			if(offset < earliest)
 				earliest = offset;
@@ -58,10 +60,10 @@ bool update_game_play(Game* game, float dt){
 		if(!obj)
 			continue;
 
-		if(laneState->isHeld) {
+		if(laneState->note_is_held) {
 			if(laneState->key_state == KEY_STATE_RELEASED ||
 					state->current_time >= obj->offset + obj->length) {
-				laneState->isHeld = false;
+				laneState->note_is_held = false;
 				lane_state_pop(laneState);
 			}
 			continue;
@@ -75,7 +77,7 @@ bool update_game_play(Game* game, float dt){
 
 		if(laneState->key_state == KEY_STATE_PRESSED && fabsf(diff) <= 0.2f) {
 			if(obj->hit_type == HIT_HOLD && state->current_time < obj->offset + obj->length)
-				laneState->isHeld = true;
+				laneState->note_is_held = true;
 			else
 				lane_state_pop(laneState);
 		}
@@ -106,7 +108,7 @@ bool render_game_play(const Game game) {
 	BeginScissorMode(window.x, window.y, window.width, window.height);
 	for(int i = 0; i < state.lane_count; ++i) {
 		const HitLaneState* laneState = &state.lanes[i];
-		float x = window.x + window.width/2.0f - (BAR_WIDTH*2) + (BAR_WIDTH*i);
+		float x = window.x + window.width/2.0f - (BAR_WIDTH*(state.lane_count/2.0f)) + (BAR_WIDTH*i);
 
 		for(size_t j = laneState->head; j < laneState->lane->object_count; ++j) {
 			HitObject obj = laneState->lane->objects[j];
@@ -117,7 +119,7 @@ bool render_game_play(const Game game) {
 			float tailY = headY;
 			if(obj.hit_type == HIT_HOLD) {
 				tailY = edge - (obj.offset + obj.length - state.current_time)*scrollSpeed;
-				if(laneState->isHeld && j == laneState->head)
+				if(laneState->note_is_held && j == laneState->head)
 					headY = edge;
 			}
 
@@ -126,12 +128,25 @@ bool render_game_play(const Game game) {
 			if(tailY > window.y + window.height)
 				continue;
 
+			Color inner  = WHITE;
+			Color mid    = YELLOW;
+			Color outer  = GetColor(0x00FFFFFF);
+			Color clr = inner;
+
+			bool isOdd = state.lane_count % 2;
+			if(!isOdd) clr = i < (state.lane_count/2) ? (i % 2 ? inner : outer) : ((i + 1) % 2 ? inner : outer) ;
+			else clr = (i == state.lane_count/2) ? mid : (i % 2 ? inner : outer) ;
+			
 			if(tailY < headY) {
-				DrawRectangleRec((Rectangle){x, tailY + BAR_HEIGHT, BAR_WIDTH, headY - tailY}, ColorLerp(DARKGRAY, BLACK, 0.4f));
+				DrawRectangleRec((Rectangle){x, tailY + BAR_HEIGHT, BAR_WIDTH, headY - tailY}, ColorLerp(clr, BLACK, 0.4f));
 				DrawRectangleLinesEx((Rectangle){x, tailY + BAR_HEIGHT, BAR_WIDTH, headY - tailY }, 1.0f, WHITE);
 			}
 
-			DrawRectangleRec((Rectangle){x, headY, BAR_WIDTH, BAR_HEIGHT}, DARKGRAY);
+
+			// DrawRectangleRounded((Rectangle){x, headY, BAR_WIDTH, BAR_HEIGHT}, 0.4f, 5,  DARKGRAY);
+			// DrawRectangleRoundedLinesEx((Rectangle){x, headY, BAR_WIDTH, BAR_HEIGHT}, 0.4f, 5, 1.0f, WHITE);
+
+			DrawRectangleRec((Rectangle){x, headY, BAR_WIDTH, BAR_HEIGHT}, clr);
 			DrawRectangleLinesEx((Rectangle){x, headY, BAR_WIDTH, BAR_HEIGHT}, 1.0f, WHITE);
 		}
 	}
@@ -143,7 +158,7 @@ bool render_game_play(const Game game) {
 			clr = WHITE;
 		}
 		DrawRectangleLinesEx((Rectangle) {
-				window.x + window.width/2.0f - (BAR_WIDTH*2) + (BAR_WIDTH*i),
+				window.x + window.width/2.0f - (BAR_WIDTH*(state.lane_count/2.0f)) + (BAR_WIDTH*i),
 				edge,
 				BAR_WIDTH,
 				BAR_HEIGHT
@@ -176,7 +191,13 @@ static bool init_game_play(Game* game) {
 	float BAR_WIDTH = game->config.BAR_WIDTH;
 
 	// set window stuff
-	SetWindowSize((state->lane_count + 2) * BAR_WIDTH, GetScreenHeight());
+	float screenWidth = (state->lane_count + 2) * BAR_WIDTH;
+	SetWindowSize(screenWidth, GetScreenHeight());
+	// center em
+	int monitor = GetCurrentMonitor();
+	int centerX = GetMonitorWidth(monitor)/2.0f - (screenWidth/2.0f);
+	int centerY = GetMonitorHeight(monitor)/2.0f - (GetScreenHeight()/2.0f);
+	SetWindowPosition(centerX, centerY);
 	game->params.window = (Rectangle){
 		BAR_WIDTH, GetScreenHeight() * 0.1,
 		BAR_WIDTH*state->lane_count, GetScreenHeight() * 0.8

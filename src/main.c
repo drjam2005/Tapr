@@ -7,8 +7,8 @@ int main(void) {
 
 	plug.plug_init();
 
-	// SetConfigFlags(FLAG_VSYNC_HINT);
-	InitWindow(400, 600, "Raylib Test");
+	SetConfigFlags(FLAG_VSYNC_HINT);
+	InitWindow(800, 600, "Tapr");
 	// SetTargetFPS(1000);
 
 	while(!WindowShouldClose()) {
