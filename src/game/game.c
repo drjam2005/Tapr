@@ -19,7 +19,7 @@ void init_game(Game* game) {
 
 	game->config = generate_default_config();
 	game->params.hitPosition = 0.15f;
-	game->params.window = (Rectangle){50, 50, 400, 500};
+	//game->params.window = (Rectangle){50, 50, 400, 500};
 
 	game->selected_beatmap = 0;
 	game->selected_pack = 0;
@@ -67,11 +67,9 @@ void update_game(Game* game, float dt) {
 
 static void handle_dropped_songs(Game* game) {
 	if(IsFileDropped()) {
-
 		const char* songs_path = "./Songs";
-		if(!DirectoryExists(songs_path)) {
+		if(!DirectoryExists(songs_path))
 			MakeDirectory(songs_path);
-		}
 
 		FilePathList files = LoadDroppedFiles();
 
@@ -81,8 +79,7 @@ static void handle_dropped_songs(Game* game) {
 				// extract
 				const char* dir = TextFormat("%s/%s", songs_path, GetFileNameWithoutExt(files.paths[i]));
 				bool res = ExtractZip(files.paths[i], dir);
-				printf("%s: %d\n", dir, res);
-
+				if(!res) TraceLog(LOG_ERROR, "Error Extracting: %s\n", files.paths[i]);
 			}
 		}
 

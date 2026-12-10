@@ -117,7 +117,7 @@ bool update_game_play(Game* game, float dt){
 				lane_state_pop(laneState);
 				push_ur_entry(&state->urQueue, (URBarEntry){
 							.lifeTime = 1.0f,
-							.offset   = releaseTime
+							.offset   = releaseTime / 1.5f
 						});
 			}
 			continue;
