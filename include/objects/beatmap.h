@@ -8,6 +8,8 @@ typedef struct {
 	const char* title;
 	const char* filePath;
 
+	const char* musicPath;
+
 	// actual data
 	double length;
 	double earliestNote;

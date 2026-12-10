@@ -7,6 +7,7 @@ Game* game = NULL;
 
 void plug_init(void) {
 	game = calloc(1, sizeof(Game));
+	InitAudioDevice();
 	init_game(game);
 }
 

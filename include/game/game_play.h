@@ -26,6 +26,7 @@ typedef struct {
 
 typedef struct {
 	Beatmap* beatmap;
+	Music music;
 
 	HitLaneState* lanes;
 	size_t lane_count;

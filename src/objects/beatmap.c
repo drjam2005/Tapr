@@ -18,6 +18,7 @@ Beatmap load_beatmap(const char* beatmap_path) {
 
 	bool inHitObjects = false;
 	bool inMetaData = false;
+	bool inGeneral = false;
 	bool inDifficulty = false;
 
 	for(int i = 0; i < lineCount; ++i) {
@@ -26,12 +27,30 @@ Beatmap load_beatmap(const char* beatmap_path) {
 		if(strlen(line) <= 0)
 			continue;
 
+		if(TextFindIndex(line, "[General]") != -1)
+			inGeneral = true;
 		if(TextFindIndex(line, "[Metadata]") != -1)
 			inMetaData = true;
 		if(TextFindIndex(line, "[Difficulty]") != -1)
 			inDifficulty = true;
 		if(TextFindIndex(line, "[HitObjects]") != -1)
 			break;
+
+		if(inGeneral) {
+			const char* audio = "AudioFilename:";
+			size_t prefix_length = strlen(audio);
+			if(strncmp(line, audio, prefix_length) == 0) {
+				const char* filename = line + prefix_length;
+				filename += strspn(filename, " \t");
+				size_t length = strcspn(filename, "\r\n");
+				while(length > 0 && (filename[length - 1] == ' ' || filename[length - 1] == '\t'))
+					--length;
+				if(length > 0)
+					bm.musicPath = strndup(filename, length);
+				inGeneral = false;
+				continue;
+			}
+		}
 
 		if(inMetaData) {
 			if(TextFindIndex(line, "Title:") != -1 && strlen(line) > 7) {
@@ -110,14 +129,15 @@ void load_beatmap_data(Beatmap* bm) {
 		}
 	}
 
-	float earliest = bm->lanes[0].objects[0].offset;
-	for(int i = 0; i < bm->lane_count; ++i) {
-		float offset = bm->lanes[i].objects[i].offset;
-		if(offset < earliest)
-			earliest = offset;
+	bm->earliestNote = 0.0;
+	bool found_note = false;
+	for(size_t i = 0; i < bm->lane_count; ++i) {
+		const HitLane* lane = &bm->lanes[i];
+		if(lane->object_count && (!found_note || lane->objects[0].offset < bm->earliestNote)) {
+			bm->earliestNote = lane->objects[0].offset;
+			found_note = true;
+		}
 	}
-
-	bm->earliestNote = earliest;
 
 	MemFree(data);
 }
