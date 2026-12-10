@@ -17,6 +17,9 @@ typedef struct {
 	// rendering
 	float BAR_WIDTH;
 	float BAR_HEIGHT;
+
+	// Positive values play the music earlier.
+	double audio_offset_seconds;
 } GameConfig;
 
 GameConfig generate_default_config();

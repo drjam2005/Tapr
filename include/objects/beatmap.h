@@ -6,6 +6,7 @@
 
 typedef struct {
 	const char* title;
+	const char* diff;
 	const char* filePath;
 
 	const char* musicPath;

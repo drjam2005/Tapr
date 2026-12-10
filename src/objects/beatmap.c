@@ -9,20 +9,26 @@
 
 Beatmap load_beatmap(const char* beatmap_path) {
 	Beatmap bm = {0};
-
-	char* data = LoadFileText(beatmap_path);
-	int lineCount;
-	char** lines = LoadTextLines(data, &lineCount);
-
 	bm.filePath = beatmap_path;
+
+	FILE* file = fopen(beatmap_path, "r");
+	if(!file)
+		return bm;
 
 	bool inHitObjects = false;
 	bool inMetaData = false;
 	bool inGeneral = false;
 	bool inDifficulty = false;
 
-	for(int i = 0; i < lineCount; ++i) {
-		char* line = lines[i];
+	char line[4096];
+	while(fgets(line, sizeof(line), file)) {
+		char* newline = strchr(line, '\n');
+		if(newline)
+			*newline = '\0';
+		else if(strlen(line) == sizeof(line) - 1) {
+			int ch;
+			while((ch = fgetc(file)) != '\n' && ch != EOF) {}
+		}
 
 		if(strlen(line) <= 0)
 			continue;
@@ -59,6 +65,10 @@ Beatmap load_beatmap(const char* beatmap_path) {
 			}
 			if(TextFindIndex(line, "TitleUnicode:") != -1  && strlen(line) > 14) {
 				bm.title = strdup(TextSubtext(line, 13, strlen(line)-13));
+				continue;
+			}
+			if(TextFindIndex(line, "Version:") != -1  && strlen(line) > 8) {
+				bm.diff = strdup(TextSubtext(line, 8, strlen(line)-8));
 				inMetaData = false;
 				continue;
 			}
@@ -74,14 +84,16 @@ Beatmap load_beatmap(const char* beatmap_path) {
 		}
 	}
 
-	MemFree(data);
+	fclose(file);
 	return bm;
 }
 void load_beatmap_data(Beatmap* bm) {
-	if(bm->lanes && bm->lane_count) {
-		for(int i = 0; i < bm->lane_count; ++i)
-			free(bm->lanes[i].objects);
+	for(size_t i = 0; i < bm->lane_count; ++i) {
+		free(bm->lanes[i].objects);
+		bm->lanes[i] = (HitLane){0};
 	}
+	bm->hitCount = 0;
+	bm->holdCount = 0;
 
 	char* data = LoadFileText(bm->filePath);
 	int lineCount;
@@ -142,6 +154,16 @@ void load_beatmap_data(Beatmap* bm) {
 	MemFree(data);
 }
 
+static int beatmap_compar(const void* a, const void* b) {
+	Beatmap* bm1 = (Beatmap*)a;
+	Beatmap* bm2 = (Beatmap*)b;
+
+	if(bm1->lane_count != bm2->lane_count)
+		return bm1->lane_count - bm2->lane_count;
+
+	return GetFileLength(bm1->filePath) - GetFileLength(bm2->filePath);
+}
+
 Pack load_pack(const char* file_path) {
 	Pack pack = {0};
 
@@ -156,6 +178,9 @@ Pack load_pack(const char* file_path) {
 			pack.beatmaps[pack.beatmap_count++] = beatmap;
 		}
 	}
+
+	// reorder beatmaps
+	qsort(pack.beatmaps, pack.beatmap_count, sizeof(Beatmap), beatmap_compar);
 
 	return pack;
 }

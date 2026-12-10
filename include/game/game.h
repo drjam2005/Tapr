@@ -34,6 +34,7 @@ typedef struct Game {
 void init_game(Game* game);
 void update_game(Game* game, float dt);
 void render_game(const Game game);
+void post_render_game(Game* game);
 
 //// inner functs
 // menu

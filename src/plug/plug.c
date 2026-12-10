@@ -1,5 +1,5 @@
-#include "../../include/game/game.h"
 #include "game/game.h"
+#include <raylib.h>
 #include <stdlib.h>
 
 // global game state
@@ -17,6 +17,7 @@ void plug_update(float dt) {
 
 void plug_render(void) {
 	render_game(*game);
+	post_render_game(game);
 }
 
 void* plug_pre_reload(void) {

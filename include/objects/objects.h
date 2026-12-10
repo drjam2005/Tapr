@@ -38,6 +38,7 @@ typedef struct {
 
 	KEY_STATE key_state;
 	bool note_is_held;
+	float note_held_time;
 } HitLaneState;
 
 void append_lane(HitLane* lane, HitObject obj);

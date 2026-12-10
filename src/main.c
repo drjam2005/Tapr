@@ -7,9 +7,10 @@ int main(void) {
 
 	plug.plug_init();
 
-	SetTraceLogLevel(LOG_NONE);
+	SetTraceLogLevel(LOG_WARNING);
 	// SetConfigFlags(FLAG_VSYNC_HINT);
 	InitWindow(800, 600, "Tapr");
+	SetExitKey(KEY_NULL);
 	// SetTargetFPS(1000);
 
 	while(!WindowShouldClose()) {

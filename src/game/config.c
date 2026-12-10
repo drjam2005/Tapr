@@ -25,6 +25,7 @@ GameConfig generate_default_config() {
 
 	config.BAR_WIDTH = 70.0f;
 	config.BAR_HEIGHT = 25.0f;
+	config.audio_offset_seconds = 0.085;
 
 	return config;
 }

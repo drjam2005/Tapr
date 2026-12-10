@@ -1,4 +1,5 @@
 #include "../../include/game/game.h"
+#include <string.h>
 #include <stdio.h>
 #include "game/renderer.h"
 #include "objects/beatmap.h"
@@ -20,8 +21,13 @@ void init_game(Game* game) {
 	game->params.hitPosition = 0.15f;
 	game->params.window = (Rectangle){50, 50, 400, 500};
 
-	game->selected_beatmap = -1;
-	game->selected_pack = -1;
+	game->selected_beatmap = 0;
+	game->selected_pack = 0;
+}
+
+void post_render_game(Game* game) {
+	if(game->game_state == GAME_STATE_GAMEPLAY && game->current_gameplay_state)
+		game->current_gameplay_state->eventQueue.eventCount = 0;
 }
 
 void render_game(const Game game) {
@@ -33,6 +39,14 @@ void render_game(const Game game) {
 			render_song_select(game);
 			break;
 		default:
+			ClearBackground(MAGENTA);
+			const char* text = "you're not supposed to see this...";
+			Vector2 dims = MeasureTextEx(GetFontDefault(), text, 30.0f, 1.0f);
+			Vector2 center = (Vector2){
+				GetScreenWidth()/2.0f - dims.x/2.0f,
+				GetScreenHeight()/2.0f - dims.y/2.0f,
+			};
+			DrawText(text, center.x, center.y, 30, BLACK);
 			break;
 	}
 }
@@ -77,6 +91,13 @@ static void handle_dropped_songs(Game* game) {
 	}
 }
 
+static int pack_compar(const void* a, const void* b) {
+	Pack* p1 = (Pack*)a;
+	Pack* p2 = (Pack*)b;
+
+	return strcmp(p1->pack_name, p2->pack_name);
+}
+
 static void load_all_packs(Game* game) {
 
 	const char* songs_path = "./Songs";
@@ -95,5 +116,7 @@ static void load_all_packs(Game* game) {
 			game->packs[game->pack_count++] = pack;
 		}
 	}
+
+	qsort(game->packs, game->pack_count, sizeof(Pack), pack_compar);;
 
 }
