@@ -67,8 +67,8 @@ Beatmap load_beatmap(const char* beatmap_path) {
 				bm.title = strdup(TextSubtext(line, 13, strlen(line)-13));
 				continue;
 			}
-			if(TextFindIndex(line, "Version:") != -1  && strlen(line) > 8) {
-				bm.diff = strdup(TextSubtext(line, 8, strlen(line)-8));
+			if(TextFindIndex(line, "Version:") != -1  && strlen(line) > 9) {
+				bm.diff = strdup(TextSubtext(line, 8, strlen(line)-9));
 				inMetaData = false;
 				continue;
 			}

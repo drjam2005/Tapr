@@ -17,6 +17,7 @@ typedef struct {
 } JudgementState;
 
 typedef enum {
+	JUDGEMENT_NULL,
 	MARVELOUS,
 	PERFECT,
 	GREAT,

@@ -1,6 +1,5 @@
 #include "../../include/game/game.h"
 #include <string.h>
-#include <stdio.h>
 #include "game/renderer.h"
 #include "objects/beatmap.h"
 #include "game/config.h"
