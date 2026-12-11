@@ -4,6 +4,11 @@
 
 #include <raylib.h>
 #include <stddef.h>
+#include "game/renderer.h"
+
+#define HIT_POSITION_MIN 0.12f
+#define HIT_POSITION_MAX 0.45f
+#define LANE_GAP_MAX 24.0f
 
 typedef struct {
 	size_t key_count;
@@ -23,7 +28,9 @@ typedef struct {
 
 	// rendering
 	NOTE_TYPE note_type;
-	// gap
+	float scroll_speed;
+	bool upscroll;
+	float lane_gap;
 	//// bars
 	float BAR_WIDTH;
 	float BAR_HEIGHT;
@@ -33,8 +40,17 @@ typedef struct {
 
 	// Positive values play the music earlier.
 	double audio_offset_seconds;
+	float music_volume;
+
+	GameplayRendererParams params;
 } GameConfig;
 
+static inline float configured_playfield_width(const GameConfig* config, size_t lane_count) {
+	return lane_count ? config->BAR_WIDTH * lane_count + config->lane_gap * (lane_count - 1) : 0.0f;
+}
+
 GameConfig generate_default_config();
+void load_config(GameConfig* config);
+bool save_config(const GameConfig* config);
 
 #endif

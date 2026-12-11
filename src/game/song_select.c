@@ -57,6 +57,9 @@ bool update_song_select(Game* game, float dt) {
 	else if(IsKeyPressed(KEY_UP) || IsKeyPressed(KEY_K))
 		scroll_with_arrows(game, -1);
 
+	if(IsKeyPressed(KEY_ESCAPE)) {
+		game->game_state = GAME_STATE_MENU;
+	}
 	if(IsKeyPressed(KEY_ENTER)) {
 		game->chosenBeatmap = game->packs[game->selected_pack].beatmaps[game->selected_beatmap];
 		game->game_state = GAME_STATE_GAMEPLAY;

@@ -1,6 +1,8 @@
 #include "game/game.h"
+#include "game/renderer.h"
 #include "objects/objects.h"
 #include "game/game_play.h"
+#include "game/preview_assets.h"
 #include <math.h>
 #include <raymath.h>
 #include <stdio.h>
@@ -10,21 +12,19 @@
 #include <stdlib.h>
 #include <raylib.h>
 
-#define SCROLL_SPEED 2.f
 #define MUSIC_SYNC_TOLERANCE 0.1
-static bool init_game_play(Game* game);
+#define MUSIC_SYNC_INTERVAL 0.5
 static void stop_game_play(Game* game);
 static void start_gameplay_music(Music music, double music_time);
 static void update_lane_input(const GameConfig* config, GamePlayState* state);
 static JUDGEMENT parse_timing(float relTiming, JudgementTimings timings);
-static void update_judgements(JudgementState* judgements, JUDGEMENT judgement);
+static void update_judgements(GamePlayState* state, JUDGEMENT judgement);
 static JudgementTimings default_timings();
 static float calculate_accuracy(JudgementState judgements);
 static bool peek_ur_entry(const URBarQueue* queue, URBarEntry* entry);
 static URBarEntry pop_ur_entry(URBarQueue* queue);
 static void push_ur_entry(URBarQueue* queue, URBarEntry entry);
 static bool clear_ur_entries(URBarQueue* queue);
-static void restart_map(Game* game);
 
 // globals
 typedef struct {
@@ -41,7 +41,7 @@ static const float restartHoldTimeTrigger = 0.5f;
 static void render_judgement_alert(Rectangle window, float dt);
 
 bool update_game_play(Game* game, float dt){
-	if(!game->current_gameplay_state && !init_game_play(game))
+	if(!game->current_gameplay_state && !init_game_play(game, &game->chosenBeatmap, false))
 		return false;
 
 	GamePlayState *state = game->current_gameplay_state;
@@ -85,7 +85,9 @@ bool update_game_play(Game* game, float dt){
 		UpdateMusicStream(state->music);
 		if(music_time >= GetMusicTimeLength(state->music))
 			StopMusicStream(state->music);
-		else if(IsMusicStreamPlaying(state->music) &&
+		else if(floor(previous_music_time / MUSIC_SYNC_INTERVAL) !=
+				floor(music_time / MUSIC_SYNC_INTERVAL) &&
+				IsMusicStreamPlaying(state->music) &&
 				fabs(GetMusicTimePlayed(state->music) - music_time) > MUSIC_SYNC_TOLERANCE)
 			SeekMusicStream(state->music, music_time);
 	}
@@ -118,7 +120,7 @@ bool update_game_play(Game* game, float dt){
 
 				JUDGEMENT judgement = fabsf(releaseTime) > state->timings.BAD_window
 					? BAD : parse_timing(releaseTime / 1.5f, state->timings);
-				update_judgements(&state->judgements, judgement);
+				update_judgements(state, judgement);
 
 				lane_state_pop(laneState);
 				push_ur_entry(&state->urQueue, (URBarEntry){
@@ -132,7 +134,7 @@ bool update_game_play(Game* game, float dt){
 		float diff = obj->offset - state->current_time;
 		if(diff <= -0.185f) {
 			lane_state_pop(laneState);
-			state->judgements.MISS++;
+			update_judgements(state, MISS);
 			push_event(&state->eventQueue, (GamePlayEvent) {
 						.type = GAMEPLAY_EVENT_TAP,
 						.judgement = MISS,
@@ -148,7 +150,7 @@ bool update_game_play(Game* game, float dt){
 
 				float relTiming = diff;
 				JUDGEMENT judgement = parse_timing(relTiming, state->timings);
-				update_judgements(&state->judgements, judgement);
+				update_judgements(state, judgement);
 				push_event(&state->eventQueue, (GamePlayEvent) {
 							.type = GAMEPLAY_EVENT_TAP,
 							.judgement = judgement,
@@ -163,7 +165,7 @@ bool update_game_play(Game* game, float dt){
 				lane_state_pop(laneState);
 				float relTiming = diff;
 				JUDGEMENT judgement = parse_timing(relTiming, state->timings);
-				update_judgements(&state->judgements, judgement);
+				update_judgements(state, judgement);
 				push_event(&state->eventQueue, (GamePlayEvent){
 						.type      = GAMEPLAY_EVENT_TAP,
 						.judgement = judgement,
@@ -183,19 +185,33 @@ bool update_game_play(Game* game, float dt){
 
 
 
-bool render_game_play(const Game game) {
+bool render_game_play(const Game game, GameplayRendererParams params) {
 	if(!game.current_gameplay_state)
 		return false;
 
 	float dt = GetFrameTime();
 
-	GameplayRendererParams params = game.params;
 	const GamePlayState state = *game.current_gameplay_state;
 
 	double earliest = state.beatmap->earliestNote;
 
 
 	Rectangle window = params.window;
+	float BAR_WIDTH = game.config.BAR_WIDTH;
+	float laneGap = game.config.lane_gap;
+	if(game.game_state == GAME_STATE_GAMEPLAY) {
+		float screenWidth = GetScreenWidth();
+		float screenHeight = GetScreenHeight();
+		float availableWidth = fmaxf(1.0f, screenWidth - 88.0f);
+		float configuredWidth = configured_playfield_width(&game.config, state.lane_count);
+		float scale = fminf(1.0f, availableWidth / configuredWidth);
+		BAR_WIDTH *= scale;
+		laneGap *= scale;
+		float playfieldWidth = configuredWidth * scale;
+		window = (Rectangle){(screenWidth - playfieldWidth)/2.0f, screenHeight * 0.1f,
+			playfieldWidth, screenHeight * GAMEPLAY_PLAYFIELD_HEIGHT_RATIO};
+	}
+
 	if(earliest - state.current_time >= 1.8f) {
 		if(IsKeyPressed(KEY_SPACE)) {
 			// skip to it
@@ -211,16 +227,22 @@ bool render_game_play(const Game game) {
 
 
 	float edge = window.y + (window.height * (1.0f - params.hitPosition));
-	float scrollSpeed = (window.height) / 1.0f * SCROLL_SPEED;
-	float BAR_WIDTH = game.config.BAR_WIDTH;
+	bool upscroll = game.config.upscroll;
+	float verticalMirror = 2.0f * window.y + window.height;
+	float receptorY = upscroll ? verticalMirror - edge : edge;
+	float scrollSpeed = window.height * game.config.scroll_speed;
 	float BAR_HEIGHT = game.config.BAR_HEIGHT;
+	bool barNotes = game.config.note_type == NOTE_BAR;
+	float receptorBarY = upscroll ? receptorY - BAR_HEIGHT : receptorY;
+	float noteBottom = barNotes ? BAR_HEIGHT : BAR_WIDTH/2.0f;
+	float noteTop = barNotes ? 0.0f : BAR_WIDTH/2.0f;
 
 
 	BeginScissorMode(window.x, window.y, window.width, window.height);
 	//DrawRectangle(window.x, window.y, window.width, window.height, BLACK);
 	for(int i = 0; i < state.lane_count; ++i) {
 		const HitLaneState* laneState = &state.lanes[i];
-		float x = window.x + window.width/2.0f - (BAR_WIDTH*(state.lane_count/2.0f)) + (BAR_WIDTH*i);
+		float x = window.x + (BAR_WIDTH + laneGap) * i;
 
 		for(size_t j = laneState->head; j < laneState->lane->object_count; ++j) {
 			HitObject obj = laneState->lane->objects[j];
@@ -239,14 +261,18 @@ bool render_game_play(const Game game) {
 					headY = edge;
 			}
 
-			if(headY + BAR_HEIGHT < window.y)
+			if(headY + noteBottom < window.y)
 				break;
-			if(tailY > window.y + window.height)
+			if(tailY - noteTop > window.y + window.height)
 				continue;
 
-			Color inner  = WHITE;
-			Color mid    = YELLOW;
-			Color outer  = GetColor(0x00FFFFFF);
+			// Color inner  = WHITE;
+			// Color mid    = YELLOW;
+			// Color outer  = GetColor(0x00FFFFFF);
+			// Color clr = inner;
+			Color inner  = GRAY;
+			Color mid    = GRAY;
+			Color outer  = GRAY;
 			Color clr = inner;
 
 			bool isOdd = state.lane_count % 2;
@@ -254,22 +280,28 @@ bool render_game_play(const Game game) {
 			else clr = (i == state.lane_count/2) ? mid : (i % 2 ? inner : outer) ;
 			
 			if(tailY < headY) {
-				// DrawRectangleRounded((Rectangle){x, tailY + BAR_HEIGHT, BAR_WIDTH, headY - tailY}, 0.2f, 5, ColorLerp(clr, BLACK, 0.4f));
-				// DrawRectangleRoundedLinesEx((Rectangle){x, tailY + BAR_HEIGHT, BAR_WIDTH, headY - tailY }, 0.2f, 5, 1.0f, WHITE);
-				// DrawRectangleRec((Rectangle){x, tailY + BAR_HEIGHT, BAR_WIDTH, headY - tailY}, ColorLerp(clr, BLACK, 0.8f));
-				//DrawRectangleRec((Rectangle){x, tailY + BAR_HEIGHT, BAR_WIDTH, headY - tailY}, ColorLerp(DARKGRAY, BLACK, 0.2f));
-				//DrawRectangleLinesEx((Rectangle){x, tailY + BAR_HEIGHT, BAR_WIDTH, headY - tailY }, 1.0f, WHITE);
-				DrawRectangleRounded((Rectangle){x, tailY + BAR_HEIGHT, BAR_WIDTH, headY - tailY}, 1.0f, 20, ColorLerp(DARKGRAY, BLACK, 0.2f));
-				DrawRectangleRoundedLinesEx((Rectangle){x, tailY + BAR_HEIGHT, BAR_WIDTH, headY - tailY}, 1.0f, 20, 2.0f, WHITE);
+				float bodyY = upscroll ? verticalMirror - (headY + BAR_HEIGHT) : tailY + BAR_HEIGHT;
+				Rectangle body = {x, bodyY, BAR_WIDTH, headY - tailY};
+				Color bodyColor = ColorLerp(DARKGRAY, BLACK, 0.2f);
+				if(barNotes) {
+					DrawRectangleRec(body, bodyColor);
+					DrawRectangleLinesEx(body, 1.0f, WHITE);
+				} else {
+					DrawRectangleRounded(body, 1.0f, 20, bodyColor);
+					DrawRectangleRoundedLinesEx(body, 1.0f, 20, 1.0f, WHITE);
+				}
 			}
 
-			// DrawRectangleRounded((Rectangle){x, headY, BAR_WIDTH, BAR_HEIGHT}, 1.f, 5, clr);
-			// DrawRectangleRoundedLinesEx((Rectangle){x, headY, BAR_WIDTH, BAR_HEIGHT}, 1.f, 5, 1.0f, WHITE);
-
-			//DrawRectangleRec((Rectangle){x, headY, BAR_WIDTH, BAR_HEIGHT}, clr);
-			//DrawRectangleLinesEx((Rectangle){x, headY, BAR_WIDTH, BAR_HEIGHT}, 1.0f, WHITE);
-			DrawCircleV((Vector2){x + BAR_WIDTH/2.0f, headY}, BAR_WIDTH/2.0f,  clr);
-			DrawCircleLinesV((Vector2){x + BAR_WIDTH/2.0f, headY}, BAR_WIDTH/2.0f,  WHITE);
+			float noteY = upscroll ? verticalMirror - headY : headY;
+			if(barNotes) {
+				Rectangle note = {x, upscroll ? noteY - BAR_HEIGHT : noteY, BAR_WIDTH, BAR_HEIGHT};
+				DrawRectangleRec(note, clr);
+				DrawRectangleLinesEx(note, 1.0f, WHITE);
+			} else {
+				Vector2 center = {x + BAR_WIDTH/2.0f, noteY};
+				DrawCircleV(center, BAR_WIDTH/2.0f, clr);
+				DrawCircleLinesV(center, BAR_WIDTH/2.0f, WHITE);
+			}
 		}
 	}
 
@@ -278,22 +310,18 @@ bool render_game_play(const Game game) {
 		if(state.lanes[i].key_state == KEY_STATE_DOWN) {
 			clr = WHITE;
 		}
-		//DrawRectangleLinesEx((Rectangle) {
-		//		window.x + window.width/2.0f - (BAR_WIDTH*(state.lane_count/2.0f)) + (BAR_WIDTH*i),
-		//		edge,
-		//		BAR_WIDTH,
-		//		BAR_HEIGHT
-		//	}, 2.f, clr);
-		DrawRing(
-				(Vector2) {
-					window.x + window.width/2.0f - (BAR_WIDTH*(state.lane_count/2.0f)) + (BAR_WIDTH*i) + BAR_WIDTH/2.0f,
-					edge,
-				}
-				, BAR_WIDTH/2.0f - 2, BAR_WIDTH/2.0f + 2, 0.0f, 360.0f, 36, clr);
+		float x = window.x + (BAR_WIDTH + laneGap) * i;
+		if(barNotes) {
+			Rectangle receptor = {x, receptorBarY, BAR_WIDTH, BAR_HEIGHT};
+			DrawRectangleLinesEx(receptor, 2.0f, clr);
+		} else {
+			Vector2 center = {x + BAR_WIDTH/2.0f, receptorY};
+			DrawRing(center, BAR_WIDTH/2.0f - 2, BAR_WIDTH/2.0f + 2, 0.0f, 360.0f, 36, clr);
+		}
 	}
 
 	DrawRectangleLinesEx(window, 2.0f, WHITE);
-	render_judgement_alert(params.window, dt);
+	render_judgement_alert(window, dt);
 
 	EndScissorMode();
 
@@ -317,8 +345,14 @@ bool render_game_play(const Game game) {
 	const char* accText = TextFormat("%.2f%%", 100.0f * calculate_accuracy(state.judgements));
 	int textWidth = MeasureText(accText, 20);
 	DrawText(accText,
-			window.x + (window.width/2.0f) - textWidth/2.0f, window.y + 30, 20, WHITE);
+			window.x + (window.width/2.0f) - textWidth/2.0f,
+			upscroll ? window.y + window.height - 50.0f : window.y + 30.0f, 20, WHITE);
 
+	if(game.game_state == GAME_STATE_GAMEPLAY) {
+		const char* scoreText = TextFormat("%07ld", lround(state.score));
+		int scoreWidth = MeasureText(scoreText, 24);
+		DrawText(scoreText, (GetScreenWidth() - scoreWidth)/2, 12, 24, WHITE);
+	}
 
 	// render the judgements
 	DrawText(TextFormat("%d", state.judgements.MARVELOUS), window.x + window.width + 12, 
@@ -374,7 +408,7 @@ bool render_game_play(const Game game) {
 		};
 
 		DrawRectangleRec((Rectangle){
-				pos.x - 0.5f, pos.y - 15.0f, 1, 15
+				pos.x - 0.5f, pos.y - 15.0f, 2, 15
 				}, ColorAlpha(clr, entry.lifeTime / 1.0f));
 	}
 
@@ -403,12 +437,9 @@ bool render_game_play(const Game game) {
 }
 
 // initialization of game
-static bool init_game_play(Game* game) {
-	Beatmap* beatmap = &game->chosenBeatmap;
+bool init_game_play(Game* game, Beatmap* beatmap, bool isPreview) {
 	if(!beatmap->lanes || !beatmap->lane_count)
 		return false;
-
-	HideCursor();
 
 	GamePlayState *state = calloc(1, sizeof(GamePlayState));
 	if(!state)
@@ -422,23 +453,25 @@ static bool init_game_play(Game* game) {
 		return false;
 	}
 
-	float BAR_WIDTH = game->config.BAR_WIDTH;
+	if(game->game_state == GAME_STATE_GAMEPLAY)
+		HideCursor();
 
-	// set window stuff
-	float screenWidth = (state->lane_count + 3) * BAR_WIDTH;
-	SetWindowSize(screenWidth, GetScreenHeight());
-	// center em
-	int monitor = GetCurrentMonitor();
-	int centerX = GetMonitorWidth(monitor)/2.0f - (screenWidth/2.0f);
-	int centerY = GetMonitorHeight(monitor)/2.0f - (GetScreenHeight()/2.0f);
-	SetWindowPosition(centerX, centerY);
-	game->params.window = (Rectangle){
-		screenWidth/2.0f - (BAR_WIDTH * (state->lane_count)/2), GetScreenHeight() * 0.1,
-		BAR_WIDTH*state->lane_count, GetScreenHeight() * 0.8
+
+	if(!isPreview) {
+		load_beatmap_data(beatmap);
+		float BAR_WIDTH = game->config.BAR_WIDTH;
+		float screenWidth = (state->lane_count + 3) * BAR_WIDTH;
+		SetWindowSize(screenWidth, GetScreenHeight());
+		int monitor = GetCurrentMonitor();
+		int centerX = GetMonitorWidth(monitor)/2.0f - (screenWidth/2.0f);
+		int centerY = GetMonitorHeight(monitor)/2.0f - (GetScreenHeight()/2.0f);
+		SetWindowPosition(centerX, centerY);
+		game->config.params.window = (Rectangle){
+			screenWidth/2.0f - (BAR_WIDTH * (state->lane_count)/2), GetScreenHeight() * 0.1,
+			BAR_WIDTH*state->lane_count, GetScreenHeight() * 0.8
 	};
 
-
-	load_beatmap_data(beatmap);
+	}
 
 	for(int i = 0; i < beatmap->lane_count; ++i) {
 		state->lanes[i].lane = &beatmap->lanes[i];
@@ -449,12 +482,18 @@ static bool init_game_play(Game* game) {
 	state->hold_count = beatmap->holdCount;
 	state->hit_count = beatmap->hitCount;
 	state->timings = default_timings();
+	state->score_bonus = 100.0;
 
 	state->current_time = beatmap->earliestNote < 1.8f ? beatmap->earliestNote - 1.0f : 0.0f;
-	if(beatmap->musicPath && IsAudioDeviceReady()) {
-		state->music = LoadMusicStream(TextFormat("%s/%s",
-				GetDirectoryPath(beatmap->filePath), beatmap->musicPath));
+	if(IsAudioDeviceReady() && (isPreview || beatmap->musicPath)) {
+		if(isPreview)
+			state->music = LoadMusicStreamFromMemory(".mp3", preview_music_data, preview_music_size);
+		else
+			state->music = LoadMusicStream(TextFormat("%s/%s",
+					GetDirectoryPath(beatmap->filePath), beatmap->musicPath));
 		state->music.looping = false;
+		if(IsMusicValid(state->music))
+			SetMusicVolume(state->music, game->config.music_volume);
 		start_gameplay_music(state->music,
 				state->current_time + game->config.audio_offset_seconds);
 	}
@@ -463,12 +502,18 @@ static bool init_game_play(Game* game) {
 	return true;
 }
 
-static void stop_game_play(Game* game) {
+void free_game_play(Game* game) {
 	GamePlayState* state = game->current_gameplay_state;
+	game->current_gameplay_state = NULL;
 	if(state) {
-		if(IsMusicValid(state->music))
+		if(IsMusicValid(state->music)) {
+			SetMusicVolume(state->music, 0.0f);
+			StopMusicStream(state->music);
 			UnloadMusicStream(state->music);
+		}
 
+		clear_events(&state->eventQueue);
+		clear_ur_entries(&state->urQueue);
 		free(state->lanes);
 		free(state);
 	}
@@ -476,14 +521,12 @@ static void stop_game_play(Game* game) {
 	combo = 0;
 	alert.judgement = JUDGEMENT_NULL;
 	alert.lifeTime = 0.0;
-	game->current_gameplay_state = NULL;
-	game->game_state = GAME_STATE_SONG_SELECT;
-	SetWindowSize(800, 600);
-	int monitor = GetCurrentMonitor();
-	int centerX = GetMonitorWidth(monitor)/2.0f - (GetScreenWidth()/2.0f);
-	int centerY = GetMonitorHeight(monitor)/2.0f - (GetScreenHeight()/2.0f);
-	SetWindowPosition(centerX, centerY);
+	restartHoldTime = 0.0f;
+}
 
+static void stop_game_play(Game* game) {
+	free_game_play(game);
+	game->game_state = GAME_STATE_SONG_SELECT;
 	ShowCursor();
 }
 
@@ -514,7 +557,6 @@ static void start_gameplay_music(Music music, double music_time) {
 		return;
 
 	PlayMusicStream(music);
-	SetMusicVolume(music, 1.0f);
 	if(music_time > 0.0)
 		SeekMusicStream(music, music_time);
 }
@@ -565,7 +607,8 @@ static float calculate_accuracy(JudgementState judgements) {
 	return all ? (float)acc / (all*300) : 1.0f;
 }
 
-static void update_judgements(JudgementState* judgements, JUDGEMENT judgement) {
+static void update_judgements(GamePlayState* state, JUDGEMENT judgement) {
+	JudgementState* judgements = &state->judgements;
 	switch(judgement) {
 		case MARVELOUS:
 			judgements->MARVELOUS++;
@@ -579,8 +622,38 @@ static void update_judgements(JudgementState* judgements, JUDGEMENT judgement) {
 		case GOOD:
 			judgements->GOOD++;
 			break;
-		default:
+		case BAD:
 			judgements->BAD++;
+			break;
+		case MISS:
+			judgements->MISS++;
+			break;
+		default:
+			return;
+	}
+
+	// ScoreV1 judgement values, using 1.0 for both mod factors.
+	static const struct {
+		int hit_value;
+		int bonus_value;
+		double bonus_change;
+	} weights[JUDGEMENT_COUNT] = {
+		[MARVELOUS] = {320, 32, 2.0},
+		[PERFECT] = {300, 32, 1.0},
+		[GREAT] = {200, 16, -8.0},
+		[GOOD] = {100, 8, -24.0},
+		[BAD] = {50, 4, -44.0},
+		[MISS] = {0, 0, -100.0},
+	};
+
+	state->score_bonus = fmax(0.0, fmin(100.0, state->score_bonus + weights[judgement].bonus_change));
+	size_t total_notes = state->hit_count + 2 * state->hold_count;
+	if(total_notes) {
+		const double half_score_per_note = 500000.0 / total_notes;
+		double base_score = half_score_per_note * (weights[judgement].hit_value / 320.0);
+		double bonus_score = half_score_per_note *
+			(weights[judgement].bonus_value * sqrt(state->score_bonus) / 320.0);
+		state->score += base_score + bonus_score;
 	}
 }
 
@@ -717,7 +790,7 @@ static void render_judgement_alert(Rectangle window, float dt) {
 			center, (Vector2){0.0f, 0.f}, alert.lifeTime*DEG2RAD, 20, 0.0, clr);
 }
 
-static void restart_map(Game* game) {
+void restart_map(Game* game) {
 	if(!game || !game->current_gameplay_state)
 		return;
 
@@ -734,8 +807,12 @@ static void restart_map(Game* game) {
 	state->judgements.GOOD = 0;
 	state->judgements.BAD = 0;
 	state->judgements.MISS = 0;
+	state->score = 0.0;
+	state->score_bonus = 100.0;
 	alert.judgement = JUDGEMENT_NULL;
 	alert.lifeTime = 0.0;
+	combo = 0;
+	clear_ur_entries(&state->urQueue);
 
 	if(IsMusicValid(state->music))
 		StopMusicStream(state->music);

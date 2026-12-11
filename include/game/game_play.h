@@ -79,6 +79,8 @@ typedef struct {
 	double current_time;
 	JudgementTimings timings;
 	JudgementState judgements;
+	double score;
+	double score_bonus;
 
 	size_t hold_count;
 	size_t hit_count;

@@ -11,8 +11,10 @@ void plug_init(void) {
 	init_game(game);
 }
 
-void plug_update(float dt) {
+int plug_update(float dt) {
 	update_game(game, dt);
+
+	return (int)game->exit;
 }
 
 void plug_render(void) {
@@ -21,6 +23,9 @@ void plug_render(void) {
 }
 
 void* plug_pre_reload(void) {
+	// The preview decoder borrows the audio bytes from the loaded plugin.
+	if(game->settingsBeatmap.lanes)
+		leave_settings(game);
 	return game;
 } 
 

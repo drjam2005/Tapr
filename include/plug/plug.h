@@ -9,7 +9,7 @@ typedef struct Plug {
 
 	void (*plug_init)(void);
 
-	void (*plug_update)(float dt);
+	int (*plug_update)(float dt);
 	void (*plug_render)(void);
 
 	void* (*plug_pre_reload)(void);
@@ -21,7 +21,7 @@ bool plug_reload(Plug* plug);
 #ifdef RELEASE
 void plug_init(void);
 
-void plug_update(float dt);
+int plug_update(float dt);
 void plug_render(void);
 
 void* plug_pre_reload(void);

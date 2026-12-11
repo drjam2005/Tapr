@@ -30,7 +30,10 @@ typedef struct {
 } Pack;
 
 Pack load_pack(const char* file_path);
+void free_pack(Pack pack);
+void free_beatmap(Beatmap beatmap);
 Beatmap load_beatmap(const char* beatmap_path);
+Beatmap load_beatmap_from_memory(const char* text);
 void load_beatmap_data(Beatmap* bm);
 void print_beatmap_data(Beatmap bm);
 

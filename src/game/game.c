@@ -17,25 +17,37 @@ void init_game(Game* game) {
 	load_all_packs(game);
 
 	game->config = generate_default_config();
-	game->params.hitPosition = 0.15f;
-	//game->params.window = (Rectangle){50, 50, 400, 500};
+	load_config(&game->config);
 
 	game->selected_beatmap = 0;
 	game->selected_pack = 0;
 }
 
+void exit_game(Game* game) {
+	for(int i = 0; i < game->pack_count; ++i)
+		free_pack(game->packs[i]);
+
+	game->exit = true;
+}
+
 void post_render_game(Game* game) {
-	if(game->game_state == GAME_STATE_GAMEPLAY && game->current_gameplay_state)
+	if(game->current_gameplay_state)
 		game->current_gameplay_state->eventQueue.eventCount = 0;
 }
 
 void render_game(const Game game) {
 	switch(game.game_state) {
 		case GAME_STATE_GAMEPLAY:
-			render_game_play(game);
+			render_game_play(game, game.config.params);
 			break;
 		case GAME_STATE_SONG_SELECT:
 			render_song_select(game);
+			break;
+		case GAME_STATE_MENU:
+			render_menu(game);
+			break;
+		case GAME_STATE_SETTINGS:
+			render_settings(game);
 			break;
 		default:
 			ClearBackground(MAGENTA);
@@ -51,6 +63,9 @@ void render_game(const Game game) {
 }
 
 void update_game(Game* game, float dt) {
+	if(game->game_state != GAME_STATE_SETTINGS && game->settingsBeatmap.lanes)
+		leave_settings(game);
+
 	handle_dropped_songs(game);
 	switch(game->game_state) {
 		case GAME_STATE_GAMEPLAY:
@@ -59,8 +74,22 @@ void update_game(Game* game, float dt) {
 		case GAME_STATE_SONG_SELECT:
 			update_song_select(game, dt);
 			break;
+		case GAME_STATE_MENU:
+			update_menu(game, dt);
+			break;
+		case GAME_STATE_SETTINGS:
+			update_settings(game, dt);
+			break;
 		default:
 			break;
+	}
+
+	if(IsAudioDeviceReady()) {
+		bool playingScreen = game->current_gameplay_state &&
+			(game->game_state == GAME_STATE_SETTINGS || game->game_state == GAME_STATE_GAMEPLAY);
+		float masterVolume = playingScreen ? 1.0f : 0.0f;
+		if(GetMasterVolume() != masterVolume)
+			SetMasterVolume(masterVolume);
 	}
 }
 

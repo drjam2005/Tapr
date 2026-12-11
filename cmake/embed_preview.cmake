@@ -1,0 +1,7 @@
+file(READ "${CHART}" chart_hex HEX)
+file(READ "${AUDIO}" audio_hex HEX)
+string(REGEX REPLACE "(..)" "0x\\1,\n" chart_bytes "${chart_hex}")
+string(REGEX REPLACE "(..)" "0x\\1,\n" audio_bytes "${audio_hex}")
+file(WRITE "${OUTPUT}" "const char preview_beatmap_text[] = {\n${chart_bytes}0\n};\n")
+file(APPEND "${OUTPUT}" "const unsigned char preview_music_data[] = {\n${audio_bytes}};\n")
+file(APPEND "${OUTPUT}" "const int preview_music_size = sizeof(preview_music_data);\n")

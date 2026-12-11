@@ -7,28 +7,41 @@
 #include <stdio.h>
 #include <string.h>
 
-Beatmap load_beatmap(const char* beatmap_path) {
+static bool read_header_line(FILE* file, const char** text, char* line, size_t capacity) {
+	if(!file) {
+		if(!**text)
+			return false;
+		size_t length = strcspn(*text, "\n");
+		size_t copied = length < capacity - 1 ? length : capacity - 1;
+		memcpy(line, *text, copied);
+		line[copied] = '\0';
+		*text += length;
+		if(**text == '\n')
+			++*text;
+		return true;
+	}
+
+	if(!fgets(line, capacity, file))
+		return false;
+	char* newline = strchr(line, '\n');
+	if(newline)
+		*newline = '\0';
+	else if(strlen(line) == capacity - 1) {
+		int ch;
+		while((ch = fgetc(file)) != '\n' && ch != EOF) {}
+	}
+	return true;
+}
+
+static Beatmap parse_beatmap_header(FILE* file, const char* text) {
 	Beatmap bm = {0};
-	bm.filePath = beatmap_path;
-
-	FILE* file = fopen(beatmap_path, "r");
-	if(!file)
-		return bm;
-
 	bool inHitObjects = false;
 	bool inMetaData = false;
 	bool inGeneral = false;
 	bool inDifficulty = false;
 
 	char line[4096];
-	while(fgets(line, sizeof(line), file)) {
-		char* newline = strchr(line, '\n');
-		if(newline)
-			*newline = '\0';
-		else if(strlen(line) == sizeof(line) - 1) {
-			int ch;
-			while((ch = fgetc(file)) != '\n' && ch != EOF) {}
-		}
+	while(read_header_line(file, &text, line, sizeof(line))) {
 
 		if(strlen(line) <= 0)
 			continue;
@@ -76,7 +89,8 @@ Beatmap load_beatmap(const char* beatmap_path) {
 
 		if(inDifficulty) {
 			if(TextFindIndex(line, "CircleSize:") != -1) {
-				bm.lane_count = TextToInteger(TextSubtext(line, 11, strlen(line)-11));
+				const char* value = line + 11;
+				bm.lane_count = TextToInteger(value + strspn(value, " \t"));
 				inDifficulty = false;
 				bm.lanes = (HitLane*)calloc(bm.lane_count, sizeof(HitLane));
 				continue;
@@ -84,10 +98,21 @@ Beatmap load_beatmap(const char* beatmap_path) {
 		}
 	}
 
-	fclose(file);
 	return bm;
 }
-void load_beatmap_data(Beatmap* bm) {
+
+Beatmap load_beatmap(const char* beatmap_path) {
+	FILE* file = fopen(beatmap_path, "r");
+	Beatmap bm = {.filePath = beatmap_path};
+	if(file) {
+		bm = parse_beatmap_header(file, NULL);
+		bm.filePath = beatmap_path;
+		fclose(file);
+	}
+	return bm;
+}
+
+static void parse_beatmap_data(Beatmap* bm, const char* data) {
 	for(size_t i = 0; i < bm->lane_count; ++i) {
 		free(bm->lanes[i].objects);
 		bm->lanes[i] = (HitLane){0};
@@ -95,7 +120,6 @@ void load_beatmap_data(Beatmap* bm) {
 	bm->hitCount = 0;
 	bm->holdCount = 0;
 
-	char* data = LoadFileText(bm->filePath);
 	int lineCount;
 	char** lines = LoadTextLines(data, &lineCount);
 
@@ -151,7 +175,22 @@ void load_beatmap_data(Beatmap* bm) {
 		}
 	}
 
-	MemFree(data);
+	UnloadTextLines(lines, lineCount);
+}
+
+void load_beatmap_data(Beatmap* bm) {
+	char* data = LoadFileText(bm->filePath);
+	if(data) {
+		parse_beatmap_data(bm, data);
+		MemFree(data);
+	}
+}
+
+Beatmap load_beatmap_from_memory(const char* text) {
+	Beatmap bm = parse_beatmap_header(NULL, text);
+	if(bm.lanes && bm.lane_count)
+		parse_beatmap_data(&bm, text);
+	return bm;
 }
 
 static int beatmap_compar(const void* a, const void* b) {
@@ -183,6 +222,23 @@ Pack load_pack(const char* file_path) {
 	qsort(pack.beatmaps, pack.beatmap_count, sizeof(Beatmap), beatmap_compar);
 
 	return pack;
+}
+
+void free_pack(Pack pack) {
+	for(int b = 0; b < pack.beatmap_count; ++b) {
+		free_beatmap(pack.beatmaps[b]);
+	}
+
+	free(pack.beatmaps);
+}
+
+void free_beatmap(Beatmap beatmap) {
+	for(size_t i = 0; i < beatmap.lane_count; ++i) {
+		free(beatmap.lanes[i].objects);
+		beatmap.lanes[i] = (HitLane){0};
+	}
+	beatmap.hitCount = 0;
+	beatmap.holdCount = 0;
 }
 
 void print_beatmap_data(Beatmap bm) {

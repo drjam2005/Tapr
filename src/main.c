@@ -13,7 +13,7 @@ int main(void) {
 	SetConfigFlags(FLAG_MSAA_4X_HINT);
 	InitWindow(800, 600, "Tapr");
 	SetExitKey(KEY_NULL);
-	SetTargetFPS(1000);
+	//SetTargetFPS(1000);
 
 	while(!WindowShouldClose()) {
 		if(IsKeyPressed(KEY_R) && IsKeyDown(KEY_LEFT_CONTROL)) {
@@ -25,10 +25,15 @@ int main(void) {
 		BeginDrawing();
 		ClearBackground(GetColor(0x181818FF));
 
-		plug.plug_update(GetFrameTime());
+		int res = plug.plug_update(GetFrameTime());
+		if(res) {
+			EndDrawing();
+			break;
+		}
 		plug.plug_render();
 
 		EndDrawing();
+
 	}
 
 	CloseWindow();

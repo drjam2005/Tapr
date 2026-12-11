@@ -1,3 +1,5 @@
 .cache/
 build/
 Songs/
+/tapr.cfg
+/tapr.cfg.tmp
